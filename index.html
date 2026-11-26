@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e6e4df">
+<title>Comptage de caisse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800;900&display=swap">
+<style>
+/* Layout : une colonne façon écran de téléphone — grosse date, gros total, pastilles rondes noires / grises / orange */
+:root {
+  --bg: #e6e4df;
+  --ink: #161616;
+  --muted: #8a8882;
+  --dot: #c9c6c0;
+  --ring: #b9b6b0;
+  --accent: #ff6a13;
+  --on-ink: #e6e4df;
+  --font: "Inter Tight", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131312; --ink: #eeece7; --muted: #85837e; --dot: #34332f; --ring: #4a4944;
+    --accent: #ff7a2b; --on-ink: #131312; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131312; --ink: #eeece7; --muted: #85837e; --dot: #34332f; --ring: #4a4944;
+  --accent: #ff7a2b; --on-ink: #131312; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font); font-size: 15px; line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+.wrap { max-width: 520px; margin: 0 auto; display: grid; gap: 34px; }
+button, input { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* En-tête date */
+.head { display: grid; gap: 4px; }
+.day { font-size: clamp(6rem, 30vw, 9.5rem); font-weight: 900; line-height: 0.82; letter-spacing: -0.06em; margin: 0; }
+.month-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 14px; }
+.month { font-size: 1.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
+.wday { font-size: 1.7rem; font-weight: 600; color: var(--muted); }
+.year { font-size: 1.7rem; font-weight: 500; color: var(--muted); line-height: 1; }
+
+.label-caps { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+
+/* Comptage */
+.section { display: grid; gap: 4px; }
+.section-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 8px; }
+.section-head b { font-size: 0.9rem; font-weight: 700; }
+.row {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 7px 0;
+}
+.disc {
+  width: 52px; height: 52px; border-radius: 50%;
+  display: grid; place-items: center; text-align: center;
+  font-weight: 800; font-size: 0.95rem; letter-spacing: -0.02em; line-height: 1;
+  border: 1.5px solid var(--ring); color: var(--ink); background: transparent;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.disc small { display: block; font-size: 0.6rem; font-weight: 600; letter-spacing: 0.04em; }
+.disc.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.disc.note { border-radius: 14px; }
+.mid { display: grid; gap: 2px; min-width: 0; }
+.mid .sub { font-size: 1.15rem; font-weight: 700; }
+.mid .sub.zero { color: var(--muted); font-weight: 500; }
+.mid .unit { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+
+.stepper { display: flex; align-items: center; gap: 6px; }
+.stepper button {
+  width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--dot); color: var(--ink); font-size: 1.3rem; font-weight: 600; line-height: 1;
+}
+.stepper button.plus { background: var(--ink); color: var(--on-ink); }
+.stepper button:active { transform: scale(0.94); }
+.stepper input {
+  width: 58px; height: 40px; border: 0; background: transparent; color: var(--ink);
+  text-align: center; font-size: 1.35rem; font-weight: 800;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.stepper input::placeholder { color: var(--ring); }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Total */
+.total-block { display: grid; gap: 10px; }
+.total { font-size: clamp(3.2rem, 15vw, 5.2rem); font-weight: 900; letter-spacing: -0.05em; line-height: 0.9; }
+.split { display: flex; gap: 20px; font-size: 0.95rem; color: var(--muted); font-weight: 600; }
+.split b { color: var(--ink); font-weight: 700; }
+
+/* Fil de pastilles : part du fond dans le total */
+.dots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; max-width: 360px; }
+.dots i { aspect-ratio: 1; max-width: 100%; border-radius: 50%; background: var(--dot); display: block; }
+.dots i.k { background: var(--ink); }
+.dots i.o { background: var(--accent); }
+.dots i.e { background: transparent; border: 1.5px solid var(--ring); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+/* Fond / recette */
+.lines { display: grid; }
+.line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-top: 1.5px solid var(--dot); }
+.line:last-child { border-bottom: 1.5px solid var(--dot); }
+.line .k { font-weight: 700; font-size: 1.05rem; }
+.line .k small { display: block; font-weight: 500; font-size: 0.8rem; color: var(--muted); }
+.line .v { font-weight: 800; font-size: 1.3rem; }
+.line.recette .v { color: var(--accent); font-size: 2rem; letter-spacing: -0.03em; }
+.money-in { display: inline-flex; align-items: baseline; gap: 4px; font-weight: 800; font-size: 1.3rem; }
+.money-in input {
+  width: 110px; border: 0; border-bottom: 1.5px solid var(--ring); background: transparent; color: var(--ink);
+  text-align: right; font-size: 1.3rem; font-weight: 800; padding: 2px 0;
+  -moz-appearance: textfield; appearance: textfield;
+}
+.money-in input::placeholder { color: var(--ring); }
+.money-in input::-webkit-outer-spin-button, .money-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.alert { color: var(--accent); font-weight: 700; font-size: 0.9rem; padding-top: 10px; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; }
+.status i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+.example { font-size: 0.85rem; font-weight: 600; display: flex; gap: 10px; align-items: center; }
+.example i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); flex: none; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn {
+  border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+  border-radius: 999px; padding: 11px 20px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+}
+.btn.solid { background: var(--ink); color: var(--on-ink); }
+.btn.orange { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Barre fixe en bas */
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  background: var(--ink); color: var(--on-ink);
+  padding: 12px max(20px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+}
+.bar-in { max-width: 520px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.bar span { display: block; font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; opacity: 0.6; }
+.bar b { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; }
+.bar .r { text-align: right; }
+.bar .r b { color: var(--accent); }
+body { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+
+@media (max-width: 400px) {
+  .row { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 10px; }
+  .disc { width: 46px; height: 46px; font-size: 0.85rem; }
+  .stepper button { width: 36px; height: 36px; }
+  .stepper input { width: 46px; font-size: 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) { .disc { transition: none; } }
+</style>
+<style>
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="head">
+    <h1 class="day" id="dayNum">26</h1>
+    <div class="month-line"><span class="month" id="monthName">Novembre</span><span class="wday" id="wday">Jeu</span></div>
+    <div class="year" id="year">2026</div>
+  </header>
+
+  <div class="example" id="exampleNote" hidden><i></i>Chiffres d'exemple. Appuyez sur « Remettre à zéro » pour commencer.</div>
+
+  <section class="section" aria-label="Pièces">
+    <div class="section-head"><span class="label-caps">Pièces</span><b id="totCoins">0,00 €</b></div>
+    <div id="coins"></div>
+  </section>
+
+  <section class="section" aria-label="Billets">
+    <div class="section-head"><span class="label-caps">Billets</span><b id="totNotes">0,00 €</b></div>
+    <div id="notes"></div>
+  </section>
+
+  <section class="total-block" aria-label="Total">
+    <span class="label-caps">Total en caisse</span>
+    <div class="total" id="total">0,00 €</div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <div class="legend">
+      <span><i style="background:var(--ink)"></i>Fond de caisse</span>
+      <span><i style="background:var(--accent)"></i>Recette</span>
+    </div>
+  </section>
+
+  <section class="lines" aria-label="Fond et recette">
+    <div class="line">
+      <span class="k">Fond de caisse<small>reste dans la caisse</small></span>
+      <span class="money-in"><input id="fondInput" type="number" inputmode="decimal" min="0" step="0.01" aria-label="Fond de caisse en euros">€</span>
+    </div>
+    <div class="line recette">
+      <span class="k">Recette du jour<small>à retirer = total − fond</small></span>
+      <span class="v" id="recette">0,00 €</span>
+    </div>
+  </section>
+  <div class="alert" id="underFond" hidden></div>
+
+  <section class="lines" aria-label="Contrôle">
+    <span class="label-caps" style="padding-bottom:6px">Contrôle · facultatif</span>
+    <div class="line">
+      <span class="k">Ventes espèces<small>d'après le ticket Z</small></span>
+      <span class="money-in"><input id="ventesInput" type="number" inputmode="decimal" min="0" step="0.01" placeholder="—" aria-label="Ventes en espèces en euros">€</span>
+    </div>
+    <div class="line" id="attenduLine" hidden>
+      <span class="k">Je dois trouver<small>fond + ventes</small></span>
+      <span class="v" id="attendu"></span>
+    </div>
+    <div class="line" id="ecartLine" hidden>
+      <span class="k">Écart<small><span class="status" id="ecartStatus"></span></small></span>
+      <span class="v" id="ecart"></span>
+    </div>
+  </section>
+
+  <div class="actions" id="resetZone">
+    <button class="btn" id="resetBtn" type="button">Remettre à zéro</button>
+  </div>
+</div>
+
+<div class="bar" aria-hidden="true">
+  <div class="bar-in">
+    <div><span>Total</span><b id="mTotal">0,00 €</b></div>
+    <div class="r"><span>Recette</span><b id="mRecette">0,00 €</b></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const COINS = [
+    { id: "c10", cents: 10, face: "10", unit: "c" },
+    { id: "c20", cents: 20, face: "20", unit: "c" },
+    { id: "c50", cents: 50, face: "50", unit: "c" },
+    { id: "e1", cents: 100, face: "1", unit: "€" },
+    { id: "e2", cents: 200, face: "2", unit: "€" },
+  ];
+  const NOTES = [
+    { id: "b5", cents: 500, face: "5", unit: "€" },
+    { id: "b10", cents: 1000, face: "10", unit: "€" },
+    { id: "b20", cents: 2000, face: "20", unit: "€" },
+    { id: "b50", cents: 5000, face: "50", unit: "€" },
+    { id: "b100", cents: 10000, face: "100", unit: "€" },
+  ];
+  const ALL = COINS.concat(NOTES);
+  const EXAMPLE = { c10: 23, c20: 18, c50: 14, e1: 31, e2: 22, b5: 12, b10: 15, b20: 9, b50: 3, b100: 0 };
+  const KEY = "comptage-caisse-v1";
+
+  const fmt = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+  const euro = c => fmt.format(c / 100);
+  const $ = id => document.getElementById(id);
+
+  let state = { counts: {}, fond: 15000, ventes: null, example: false };
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) { state = Object.assign(state, JSON.parse(raw)); return; }
+    } catch (e) {}
+    state.counts = Object.assign({}, EXAMPLE);
+    state.example = true;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  function buildRow(d, isNote) {
+    const name = isNote ? `billet de ${d.face} €` : (d.unit === "c" ? `pièce de ${d.face} centimes` : `pièce de ${d.face} €`);
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `
+      <div class="disc${isNote ? " note" : ""}" id="disc-${d.id}">${d.face}<small>${d.unit}</small></div>
+      <div class="mid"><span class="sub" id="sub-${d.id}"></span><span class="unit">${isNote ? "Billet" : "Pièce"} × ${euro(d.cents)}</span></div>
+      <div class="stepper">
+        <button type="button" data-step="-1" aria-label="Retirer une ${name}">−</button>
+        <input id="in-${d.id}" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="Nombre de ${name}">
+        <button type="button" class="plus" data-step="1" aria-label="Ajouter une ${name}">+</button>
+      </div>`;
+    const input = row.querySelector("input");
+    input.value = state.counts[d.id] || "";
+    input.addEventListener("input", () => setCount(d.id, Math.max(0, Math.floor(Number(input.value) || 0)), false));
+    input.addEventListener("focus", () => input.select());
+    row.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      setCount(d.id, Math.max(0, (state.counts[d.id] || 0) + Number(b.dataset.step)), true);
+    }));
+    return row;
+  }
+
+  function setCount(id, n, writeInput) {
+    state.counts[id] = n;
+    if (writeInput) $("in-" + id).value = n || "";
+    state.example = false;
+    save(); render();
+  }
+
+  function toCents(v) {
+    if (v === "" || v === null || v === undefined) return null;
+    const n = Number(String(v).replace(",", "."));
+    return isFinite(n) ? Math.round(n * 100) : null;
+  }
+
+  function renderDots(total, fond) {
+    // 30 pastilles : noires = part du fond, orange = recette, contour = vide
+    const N = 30, el = $("dots");
+    let k = 0, o = 0;
+    if (total > 0) {
+      k = Math.round(Math.min(fond, total) / total * N);
+      o = N - k;
+      if (total < fond) { k = Math.round(total / fond * N); o = 0; }
+    }
+    let html = "";
+    for (let i = 0; i < N; i++) html += `<i class="${i < k ? "k" : i < k + o ? "o" : "e"}"></i>`;
+    el.innerHTML = html;
+  }
+
+  function render() {
+    let coins = 0, notes = 0;
+    ALL.forEach(d => {
+      const n = state.counts[d.id] || 0, sub = n * d.cents;
+      const el = $("sub-" + d.id);
+      el.textContent = euro(sub);
+      el.classList.toggle("zero", sub === 0);
+      $("disc-" + d.id).classList.toggle("on", n > 0);
+      if (d.id[0] === "b") notes += sub; else coins += sub;
+    });
+    const total = coins + notes, fond = state.fond || 0, recette = total - fond;
+
+    $("totCoins").textContent = euro(coins);
+    $("totNotes").textContent = euro(notes);
+    $("total").textContent = euro(total);
+    $("recette").textContent = euro(Math.max(0, recette));
+    $("mTotal").textContent = euro(total);
+    $("mRecette").textContent = euro(Math.max(0, recette));
+    renderDots(total, fond);
+
+    const under = $("underFond");
+    under.hidden = !(recette < 0 && total > 0);
+    if (!under.hidden) under.textContent = `Il manque ${euro(-recette)} pour reconstituer le fond de caisse.`;
+
+    const show = state.ventes !== null;
+    $("attenduLine").hidden = !show;
+    $("ecartLine").hidden = !show;
+    if (show) {
+      const attendu = fond + state.ventes, ecart = total - attendu, abs = Math.abs(ecart);
+      $("attendu").textContent = euro(attendu);
+      $("ecart").textContent = (ecart > 0 ? "+" : "") + euro(ecart);
+      let color, txt;
+      if (abs === 0) { color = "var(--ink)"; txt = "Caisse juste"; }
+      else if (abs <= 200) { color = "var(--ring)"; txt = ecart > 0 ? "Léger surplus" : "Léger manque"; }
+      else { color = "var(--accent)"; txt = ecart > 0 ? "Surplus" : "Manque"; }
+      $("ecartStatus").innerHTML = `<i style="background:${color}"></i>${txt}`;
+      $("ecart").style.color = abs > 200 ? "var(--accent)" : "var(--ink)";
+    }
+    $("exampleNote").hidden = !state.example;
+  }
+
+  function resetUI() {
+    const zone = $("resetZone");
+    zone.innerHTML = `<span style="font-weight:700">Tout effacer ?</span>
+      <button class="btn orange" id="yesReset" type="button">Oui, effacer</button>
+      <button class="btn" id="noReset" type="button">Annuler</button>`;
+    $("yesReset").onclick = () => {
+      state.counts = {}; state.ventes = null; state.example = false;
+      ALL.forEach(d => $("in-" + d.id).value = "");
+      $("ventesInput").value = "";
+      save(); render(); restore();
+    };
+    $("noReset").onclick = restore;
+    function restore() {
+      zone.innerHTML = `<button class="btn" id="resetBtn" type="button">Remettre à zéro</button>`;
+      $("resetBtn").onclick = resetUI;
+    }
+  }
+
+  load();
+  const d = new Date();
+  $("dayNum").textContent = d.getDate();
+  $("monthName").textContent = d.toLocaleDateString("fr-FR", { month: "long" });
+  const wd = d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "");
+  $("wday").textContent = wd.charAt(0).toUpperCase() + wd.slice(1);
+  $("year").textContent = d.getFullYear();
+
+  COINS.forEach(c => $("coins").appendChild(buildRow(c, false)));
+  NOTES.forEach(n => $("notes").appendChild(buildRow(n, true)));
+
+  $("fondInput").value = (state.fond / 100).toFixed(2).replace(/\.00$/, "");
+  $("fondInput").addEventListener("input", e => {
+    const c = toCents(e.target.value); state.fond = c === null ? 0 : Math.max(0, c); save(); render();
+  });
+  if (state.ventes !== null) $("ventesInput").value = state.ventes / 100;
+  $("ventesInput").addEventListener("input", e => {
+    const c = toCents(e.target.value); state.ventes = c === null ? null : Math.max(0, c); save(); render();
+  });
+  $("resetBtn").onclick = resetUI;
+  render();
+})();
+</script>
+</body>
+</html>
